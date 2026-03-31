@@ -1,9 +1,11 @@
+import os
 import base64, io, os, traceback, tempfile, sys
 from flask import Flask, request, jsonify
 from PIL import Image
 
-os.environ['HF_TOKEN'] = ""  
-os.environ['HUGGING_FACE_HUB_TOKEN'] = os.environ['HF_TOKEN']
+from dotenv import load_dotenv
+load_dotenv()
+os.environ['HF_TOKEN'] = os.getenv('HF_TOKEN', '')
 os.environ['HF_HOME'] = tempfile.gettempdir() + '/hf_cache_new'
 
 
@@ -27,8 +29,9 @@ def get_client():
 def dataurl_to_file(dataurl):
     _, b64 = dataurl.split(',', 1)
     img = Image.open(io.BytesIO(base64.b64decode(b64))).convert('RGB')
+    img = img.resize((768, 1024), Image.LANCZOS)  # add this line
     tmp = tempfile.NamedTemporaryFile(suffix='.jpg', delete=False)
-    img.save(tmp.name, 'JPEG', quality=95)
+    img.save(tmp.name, 'JPEG', quality=85)  # also lower quality from 95 to 85
     tmp.close()
     return tmp.name
 

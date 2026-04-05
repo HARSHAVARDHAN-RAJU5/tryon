@@ -2,12 +2,20 @@ import os
 import base64, io, os, traceback, tempfile, sys
 from flask import Flask, request, jsonify
 from PIL import Image
+from huggingface_hub import login
 
 from dotenv import load_dotenv
 load_dotenv()
-os.environ['HF_TOKEN'] = os.getenv('HF_TOKEN', '')
-os.environ['HF_HOME'] = tempfile.gettempdir() + '/hf_cache_new'
 
+HF_TOKEN = os.getenv('HF_TOKEN', '')
+if HF_TOKEN:
+    login(token=HF_TOKEN, add_to_git_credential=False)
+    print("HF login successful | Token:", HF_TOKEN[:10] + "...")
+else:
+    print("WARNING: No HF_TOKEN found in .env!")
+
+os.environ['HF_TOKEN'] = HF_TOKEN
+os.environ['HF_HOME'] = tempfile.gettempdir() + '/hf_cache_new'
 
 try:
     from gradio_client import Client, handle_file
@@ -22,21 +30,20 @@ def get_client():
     global _client
     if _client is None:
         print("Connecting to IDM-VTON...")
-        _client = Client("yisol/IDM-VTON")
+        _client = Client("yisol/IDM-VTON", token=HF_TOKEN)
         print("Connected!")
     return _client
 
 def dataurl_to_file(dataurl):
     _, b64 = dataurl.split(',', 1)
     img = Image.open(io.BytesIO(base64.b64decode(b64))).convert('RGB')
-    img = img.resize((768, 1024), Image.LANCZOS)  # add this line
+    img = img.resize((768, 1024), Image.LANCZOS)
     tmp = tempfile.NamedTemporaryFile(suffix='.jpg', delete=False)
-    img.save(tmp.name, 'JPEG', quality=85)  # also lower quality from 95 to 85
+    img.save(tmp.name, 'JPEG', quality=85)
     tmp.close()
     return tmp.name
 
 def file_to_dataurl(path):
-    # path might be a string or dict
     if isinstance(path, dict):
         path = path.get('path') or path.get('url', '')
     if isinstance(path, str) and path.startswith('http'):
@@ -54,7 +61,7 @@ def health():
 def tryon():
     person_path = garment_path = None
     try:
-        body    = request.get_json(force=True)
+        body         = request.get_json(force=True)
         person_path  = dataurl_to_file(body['person'])
         garment_path = dataurl_to_file(body['garment'])
         desc         = body.get('description', 'a shirt')
